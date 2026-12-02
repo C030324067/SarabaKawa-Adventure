@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0e24">
+<title>Saraba Kawa Adventure — Platformer Anniversary Edition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;700;900&display=swap');
+
+  :root{
+    --clr-fire-1:#ff7a18;
+    --clr-fire-2:#ffbe3d;
+    --clr-fire-3:#ff3d3d;
+    --clr-night-1:#0b1030;
+    --clr-night-2:#1a2352;
+    --clr-gold:#ffd166;
+    --clr-teal:#2ee6c8;
+    --clr-water:#3fb0ff;
+    --clr-panel:#151a3c;
+    --clr-panel-light:#212a5c;
+    --clr-text:#fdf6e9;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100%;
+    background:radial-gradient(ellipse at top, #1a2352 0%, #0b0e24 60%, #06071a 100%);
+    font-family:'Nunito',sans-serif;
+    color:var(--clr-text);
+    overflow:hidden;
+    -webkit-tap-highlight-color:transparent;
+    -webkit-touch-callout:none;
+    overscroll-behavior:none;
+    touch-action:none;
+    user-select:none;
+  }
+
+  h1,h2,h3,.title-font{font-family:'Baloo 2',cursive;}
+
+  #game-wrap{
+    position:relative;
+    width:100vw;height:100vh;
+    height:100dvh; /* more accurate on mobile browsers with dynamic toolbars; ignored where unsupported */
+    display:flex;align-items:center;justify-content:center;
+    touch-action:none;
+    overscroll-behavior:none;
+  }
+
+  #stage{
+    position:relative;
+    width:min(96vw, 960px, calc(92vh * 16 / 9));
+    width:min(96vw, 960px, calc(92dvh * 16 / 9)); /* keeps the 16:9 stage fully on-screen on short mobile viewports too */
+    aspect-ratio: 960/540;
+    background:#000;
+    border-radius:18px;
+    overflow:hidden;
+    touch-action:none;
+    box-shadow:0 0 0 3px rgba(255,209,102,.35), 0 0 40px rgba(255,122,24,.35), 0 20px 60px rgba(0,0,0,.6);
+  }
+
+  canvas{
+    position:absolute;top:0;left:0;
+    width:100%;height:100%;
+    display:block;
+    image-rendering:optimizeQuality;
+    z-index:1;
+  }
+
+  .overlay{
+    position:absolute;inset:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;
+    padding:min(4vw,24px);
+    background:linear-gradient(180deg, rgba(6,7,26,.55), rgba(6,7,26,.85));
+    backdrop-filter:blur(1.5px);
+    z-index:20;
+    pointer-events:auto;
+  }
+  .hidden{display:none !important;}
+
+  .glow-title{
+    font-size:clamp(22px,4.2vw,40px);
+    font-weight:800;
+    letter-spacing:.5px;
+    color:var(--clr-gold);
+    text-shadow:0 0 8px rgba(255,209,102,.8), 0 0 26px rgba(255,122,24,.6);
+    margin:0 0 6px 0;
+  }
+  .sub-title{
+    font-size:clamp(12px,1.6vw,16px);
+    color:#ffe9c2;
+    margin:0 0 18px 0;
+    opacity:.9;
+  }
+
+  .btn{
+    font-family:'Baloo 2',cursive;
+    font-size:clamp(14px,2vw,18px);
+    font-weight:700;
+    color:#1a1330;
+    background:linear-gradient(180deg,var(--clr-gold),var(--clr-fire-1));
+    border:none;
+    padding:12px 26px;
+    border-radius:14px;
+    cursor:pointer;
+    box-shadow:0 0 0 2px rgba(255,255,255,.15) inset, 0 6px 0 #a45312, 0 8px 18px rgba(255,122,24,.45);
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .btn:active{
+    transform:translateY(4px);
+    box-shadow:0 0 0 2px rgba(255,255,255,.15) inset, 0 2px 0 #a45312, 0 4px 10px rgba(255,122,24,.45);
+  }
+  .btn.secondary{
+    background:linear-gradient(180deg,#4bd8c9,#1fa696);
+    box-shadow:0 0 0 2px rgba(255,255,255,.15) inset, 0 6px 0 #0f5f56, 0 8px 18px rgba(46,230,200,.35);
+  }
+  .btn.secondary:active{
+    box-shadow:0 0 0 2px rgba(255,255,255,.15) inset, 0 2px 0 #0f5f56, 0 4px 10px rgba(46,230,200,.35);
+  }
+
+  /* ---- PvZ-style Cutscene Layer ---- */
+  #cutscene-layer{
+    position:absolute;inset:0;
+    z-index:22;
+    cursor:pointer;
+  }
+  #cutscene-dim{
+    position:absolute;inset:0;
+    background:radial-gradient(ellipse at 50% 40%, rgba(6,7,26,0) 0%, rgba(6,7,26,.25) 70%, rgba(6,7,26,.55) 100%);
+    pointer-events:none;
+  }
+
+  /* Character portraits (Crazy-Dave-style talking sprites) */
+  .portrait-wrap{
+    position:absolute;
+    bottom:150px;
+    width:min(34vw,220px);
+    height:min(40vh,260px);
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+    transform-origin:bottom center;
+    transition:filter .25s ease, opacity .25s ease;
+    pointer-events:none;
+    filter:brightness(.5) grayscale(.3);
+  }
+  #wrap-sesepuh{ left:1%; }
+  #wrap-obor{ right:1%; }
+  .portrait-img{
+    max-width:100%;max-height:100%;
+    object-fit:contain;
+    filter:drop-shadow(0 12px 16px rgba(0,0,0,.55));
+  }
+  .portrait-wrap.img-missing .portrait-img{ display:none; }
+  .portrait-fallback{
+    display:none;
+    flex-direction:column;align-items:center;justify-content:flex-end;
+    width:100%;height:100%;
+    gap:6px;
+    padding-bottom:6px;
+  }
+  .portrait-wrap.img-missing .portrait-fallback{ display:flex; }
+  .portrait-fallback-emoji{
+    font-size:min(14vw,88px);
+    filter:drop-shadow(0 8px 12px rgba(0,0,0,.6));
+  }
+  .portrait-fallback-label{
+    font-family:'Baloo 2',cursive;
+    font-weight:700;
+    font-size:clamp(10px,1.4vw,13px);
+    color:var(--clr-gold);
+    background:rgba(10,12,35,.6);
+    border:1px solid rgba(255,209,102,.4);
+    border-radius:8px;
+    padding:2px 8px;
+  }
+  .portrait-wrap.speaking{
+    filter:none;
+    animation:pvzTalk .55s ease-in-out infinite;
+  }
+  .portrait-wrap.listening{
+    filter:brightness(.5) grayscale(.35);
+    animation:none;
+  }
+  @keyframes pvzTalk{
+    0%,100%{ transform:translateY(0) scale(1,1) rotate(0deg); }
+    22%{ transform:translateY(-12px) scale(1.04,0.97) rotate(-2deg); }
+    50%{ transform:translateY(0) scale(0.97,1.03) rotate(0deg); }
+    75%{ transform:translateY(-7px) scale(1.02,0.99) rotate(2deg); }
+  }
+
+  /* Skip Intro button, corner */
+  #btn-skip-intro{
+    position:absolute;
+    top:14px;right:14px;
+    z-index:27;
+    font-family:'Baloo 2',cursive;
+    font-weight:700;
+    font-size:clamp(11px,1.5vw,13px);
+    color:#fff8ea;
+    background:rgba(10,12,35,.65);
+    border:1.5px solid rgba(255,209,102,.5);
+    border-radius:10px;
+    padding:7px 14px;
+    cursor:pointer;
+    box-shadow:0 4px 12px rgba(0,0,0,.4);
+  }
+  #btn-skip-intro:active{ transform:translateY(2px); }
+
+  /* PvZ-style dialogue box */
+  #story-dialogue{
+    position:absolute;
+    bottom:14px;left:14px;right:14px;
+    background:linear-gradient(180deg, var(--clr-panel-light), var(--clr-panel));
+    border:3px solid rgba(255,209,102,.65);
+    border-radius:20px;
+    padding:16px 20px;
+    box-shadow:0 0 26px rgba(255,122,24,.3), 0 10px 26px rgba(0,0,0,.55), inset 0 0 0 2px rgba(255,255,255,.05);
+    z-index:26;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    align-items:stretch;
+    cursor:pointer;
+  }
+  #story-speaker{
+    font-family:'Baloo 2',cursive;
+    font-weight:800;
+    color:var(--clr-gold);
+    font-size:clamp(14px,2vw,18px);
+    text-shadow:0 0 6px rgba(255,209,102,.6);
+    display:flex;align-items:center;gap:8px;
+  }
+  #story-speaker .speaker-dot{
+    width:9px;height:9px;border-radius:50%;
+    background:var(--clr-fire-1);
+    box-shadow:0 0 8px rgba(255,122,24,.9);
+    animation:dotPulse 1s ease-in-out infinite;
+  }
+  @keyframes dotPulse{0%,100%{opacity:.4;transform:scale(.8);}50%{opacity:1;transform:scale(1.15);}}
+  #story-text{
+    font-size:clamp(12px,1.8vw,16px);
+    line-height:1.5;
+    color:#fff8ea;
+    min-height:3.2em;
+  }
+  #typewriter-cursor{
+    display:inline-block;
+    margin-left:1px;
+    color:var(--clr-teal);
+    animation:blink .8s steps(1) infinite;
+  }
+  #story-hint{
+    align-self:flex-end;
+    font-family:'Baloo 2',cursive;
+    font-size:clamp(10px,1.4vw,12px);
+    color:rgba(255,233,194,.75);
+    display:flex;align-items:center;gap:6px;
+  }
+  #story-hint .hint-arrow{
+    display:inline-block;
+    animation:hintBounce 1s ease-in-out infinite;
+  }
+  @keyframes hintBounce{0%,100%{transform:translateX(0);}50%{transform:translateX(5px);}}
+
+  /* ---- Difficulty screen ---- */
+  #difficulty-grid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(120px,1fr));
+    gap:14px;
+    margin-top:6px;
+    width:min(90%,460px);
+  }
+  .diff-btn{
+    font-family:'Baloo 2',cursive;
+    font-weight:700;
+    font-size:clamp(13px,1.9vw,17px);
+    padding:16px 10px;
+    border-radius:14px;
+    border:2px solid rgba(255,255,255,.15);
+    cursor:pointer;
+    color:#fff;
+    text-shadow:0 1px 3px rgba(0,0,0,.5);
+    box-shadow:0 6px 16px rgba(0,0,0,.4);
+    transition:transform .08s ease;
+  }
+  .diff-btn:active{transform:translateY(3px);}
+  .diff-veryeasy{background:linear-gradient(160deg,#5be08a,#1f9a58);}
+  .diff-easy{background:linear-gradient(160deg,#4bc4ff,#1f7fbf);}
+  .diff-hard{background:linear-gradient(160deg,#ff9a4b,#d9601f);}
+  .diff-veryhard{background:linear-gradient(160deg,#ff5c6c,#b8202f);}
+  .diff-desc{
+    font-size:clamp(10px,1.3vw,12px);
+    display:block;
+    font-weight:400;
+    font-family:'Nunito',sans-serif;
+    opacity:.9;
+    margin-top:4px;
+  }
+
+  /* ---- HUD ---- */
+  #hud{
+    position:absolute;top:0;left:0;right:0;
+    display:flex;flex-direction:column;gap:6px;
+    padding:10px 14px;
+    z-index:15;
+    pointer-events:none;
+  }
+  #hud-top-row{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .hud-chip{
+    background:rgba(10,12,35,.6);
+    border:1px solid rgba(255,209,102,.4);
+    border-radius:10px;
+    padding:5px 10px;
+    font-family:'Baloo 2',cursive;
+    font-size:clamp(11px,1.5vw,14px);
+    color:var(--clr-gold);
+    text-shadow:0 0 6px rgba(255,209,102,.5);
+    white-space:nowrap;
+  }
+  #distance-bar-track{
+    position:relative;
+    height:14px;
+    border-radius:8px;
+    background:rgba(10,12,35,.65);
+    border:1px solid rgba(255,209,102,.4);
+    overflow:hidden;
+    box-shadow:inset 0 0 6px rgba(0,0,0,.5);
+  }
+  #distance-bar-fill{
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg,var(--clr-fire-2),var(--clr-fire-1),var(--clr-fire-3));
+    box-shadow:0 0 10px rgba(255,122,24,.8);
+    transition:width .15s linear;
+  }
+  #distance-flag{
+    position:absolute;right:2px;top:50%;transform:translateY(-50%);
+    font-size:12px;
+  }
+  #health-bar-track{
+    position:relative;
+    height:14px;
+    border-radius:8px;
+    background:rgba(10,12,35,.65);
+    border:1px solid rgba(63,176,255,.5);
+    overflow:hidden;
+    box-shadow:inset 0 0 6px rgba(0,0,0,.5);
+  }
+  #health-bar-fill{
+    height:100%;
+    width:100%;
+    background:linear-gradient(90deg,#ff3d3d,#ffbe3d,#5be08a);
+    box-shadow:0 0 10px rgba(46,230,200,.6);
+    transition:width .12s linear;
+  }
+  #level-label{
+    font-family:'Baloo 2',cursive;
+    font-size:clamp(11px,1.6vw,14px);
+    color:#fff;
+    text-shadow:0 0 6px rgba(0,0,0,.6);
+  }
+
+  /* ---- Touch controls (Mario-style d-pad + jump) ---- */
+  #controls-left{
+    position:absolute;
+    bottom:16px;left:16px;
+    display:flex;gap:10px;
+    z-index:18;
+    touch-action:none;
+  }
+  #controls-right{
+    position:absolute;
+    bottom:16px;right:16px;
+    z-index:18;
+    touch-action:none;
+  }
+  .ctrl-btn{
+    width:62px;height:62px;
+    border-radius:16px;
+    background:radial-gradient(circle at 35% 30%, #4bd8c9, #0f8c7d);
+    border:3px solid rgba(255,255,255,.5);
+    box-shadow:0 6px 18px rgba(0,0,0,.5), 0 0 18px rgba(46,230,200,.5);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Baloo 2',cursive;
+    font-size:22px;font-weight:700;color:#04231f;
+    user-select:none;
+  }
+  .ctrl-btn:active{filter:brightness(1.25);}
+  #btn-jump{
+    width:78px;height:78px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, var(--clr-gold), var(--clr-fire-1));
+    box-shadow:0 6px 18px rgba(0,0,0,.5), 0 0 18px rgba(255,122,24,.6);
+    font-size:13px;
+  }
+
+  #tap-hint{
+    position:absolute;
+    top:50%;left:50%;transform:translate(-50%,-50%);
+    font-family:'Baloo 2',cursive;
+    font-size:clamp(14px,2.4vw,20px);
+    color:rgba(255,255,255,.55);
+    pointer-events:none;
+    text-shadow:0 0 10px rgba(0,0,0,.6);
+    z-index:14;
+    animation:hintPulse 1.6s ease-in-out infinite;
+  }
+  @keyframes hintPulse{0%,100%{opacity:.25;}50%{opacity:.7;}}
+
+  /* ---- Trivia ---- */
+  #trivia-box{
+    max-width:min(90%,520px);
+    background:linear-gradient(180deg,var(--clr-panel-light),var(--clr-panel));
+    border:2px solid rgba(46,230,200,.55);
+    border-radius:18px;
+    padding:22px 24px;
+    box-shadow:0 0 30px rgba(46,230,200,.3);
+  }
+  #trivia-box h3{margin:0 0 10px 0;color:var(--clr-teal);text-shadow:0 0 8px rgba(46,230,200,.6);}
+  #trivia-box p{font-size:clamp(12px,1.7vw,15px);line-height:1.5;margin:0 0 16px 0;}
+
+  /* ---- Game over ---- */
+  #screen-gameover{
+    z-index:30; /* sit above every other overlay/HUD layer so it is always clickable */
+    pointer-events:auto;
+  }
+  #gameover-panel{
+    position:relative;
+    z-index:1;
+    pointer-events:auto;
+    max-width:min(90%,480px);
+    background:linear-gradient(180deg,var(--clr-panel-light),var(--clr-panel));
+    border:2px solid rgba(255,61,61,.55);
+    border-radius:18px;
+    padding:24px;
+    box-shadow:0 0 30px rgba(255,61,61,.35);
+  }
+  #gameover-panel .go-btn-row .btn{
+    position:relative;
+    z-index:1;
+    pointer-events:auto;
+  }
+  #gameover-panel.win{border-color:rgba(255,209,102,.7);box-shadow:0 0 30px rgba(255,209,102,.4);}
+  #go-title{margin:0 0 6px 0;}
+  #go-stats{margin:12px 0 18px 0;font-size:clamp(12px,1.7vw,15px);line-height:1.7;}
+  #new-record{
+    font-family:'Baloo 2',cursive;
+    color:var(--clr-gold);
+    font-weight:800;
+    margin:0 0 14px 0;
+    animation:blink 0.9s steps(1) infinite;
+  }
+  @keyframes blink{0%,49%{opacity:1;}50%,100%{opacity:0;}}
+  .go-btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+
+  #menu-highscore{
+    margin-top:4px;
+    font-size:clamp(11px,1.5vw,13px);
+    color:var(--clr-teal);
+  }
+
+  /* ---- Rotate-device prompt (mobile portrait) ---- */
+  #rotate-prompt{
+    display:none;
+    position:fixed;inset:0;
+    z-index:100;
+    flex-direction:column;
+    align-items:center;justify-content:center;
+    gap:14px;
+    background:radial-gradient(ellipse at top, #1a2352 0%, #0b0e24 60%, #06071a 100%);
+    text-align:center;
+    padding:24px;
+  }
+  #rotate-prompt .rotate-icon{
+    font-size:56px;
+    animation:rotateHint 1.6s ease-in-out infinite;
+  }
+  @keyframes rotateHint{
+    0%,100%{ transform:rotate(0deg); }
+    50%{ transform:rotate(90deg); }
+  }
+  #rotate-prompt h2{
+    margin:0;
+    font-size:clamp(18px,5vw,26px);
+    color:var(--clr-gold);
+    text-shadow:0 0 10px rgba(255,209,102,.7);
+  }
+  #rotate-prompt p{
+    margin:0;
+    max-width:320px;
+    font-size:clamp(13px,3.6vw,16px);
+    color:#ffe9c2;
+    opacity:.9;
+  }
+
+  /* The game is designed for landscape viewports at every screen size. */
+  @media (orientation:portrait){
+    #game-wrap{ display:none; }
+    #rotate-prompt{ display:flex; }
+  }
+
+  /* ---- Touch-target & safe-area tweaks for phones (mostly landscape) ---- */
+  @media (max-width:900px){
+    #controls-left{
+      left:max(16px, env(safe-area-inset-left, 0px));
+      bottom:max(14px, env(safe-area-inset-bottom, 0px));
+    }
+    #controls-right{
+      right:max(16px, env(safe-area-inset-right, 0px));
+      bottom:max(14px, env(safe-area-inset-bottom, 0px));
+    }
+    #hud{
+      padding-left:max(14px, env(safe-area-inset-left, 0px));
+      padding-right:max(14px, env(safe-area-inset-right, 0px));
+      padding-top:max(10px, env(safe-area-inset-top, 0px));
+    }
+    #btn-skip-intro{
+      top:max(14px, env(safe-area-inset-top, 0px));
+      right:max(14px, env(safe-area-inset-right, 0px));
+    }
+  }
+
+  @media (max-width:520px){
+    .ctrl-btn{width:54px;height:54px;font-size:18px;}
+    #btn-jump{width:68px;height:68px;font-size:11px;}
+  }
+
+  /* Short landscape phones (e.g. iPhone SE ~320px tall): shrink controls
+     further so they never overlap the HUD bars above them. */
+  @media (max-height:400px) and (orientation:landscape){
+    .ctrl-btn{width:46px;height:46px;font-size:16px;}
+    #btn-jump{width:58px;height:58px;font-size:10px;}
+    #controls-left, #controls-right{ bottom:max(8px, env(safe-area-inset-bottom, 0px)); }
+  }
+</style>
+</head>
+<body>
+<!-- ROTATE-DEVICE PROMPT (shown only on small portrait screens via CSS) -->
+<div id="rotate-prompt">
+  <div class="rotate-icon">📱</div>
+  <h2>Putar Layar ke Mode Landscape</h2>
+  <p>Saraba Kawa Adventure dirancang untuk layar mendatar (landscape). Putar layar untuk mulai bermain! 🔥</p>
+</div>
+
+<div id="game-wrap">
+  <div id="stage">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <!-- STORY INTRO (background scene, drawn on canvas) -->
+    <div id="screen-intro" class="overlay">
+      <div id="tap-hint" class="hidden"></div>
+    </div>
+
+    <!-- PvZ-STYLE DIALOGUE CUTSCENE -->
+    <div id="cutscene-layer" class="hidden">
+      <div id="cutscene-dim"></div>
+
+      <div class="portrait-wrap" id="wrap-sesepuh">
+        <img class="portrait-img" id="img-sesepuh" src="sesepuh.png" alt="Sesepuh Kota Tanjung"
+             onerror="this.parentElement.classList.add('img-missing')">
+        <div class="portrait-fallback">
+          <div class="portrait-fallback-emoji">🧓🏽</div>
+          <div class="portrait-fallback-label">Sesepuh</div>
+        </div>
+      </div>
+
+      <div class="portrait-wrap" id="wrap-obor">
+        <img class="portrait-img" id="img-obor" src="obor_wave.png" alt="Si Obor"
+             onerror="this.parentElement.classList.add('img-missing')">
+        <div class="portrait-fallback">
+          <div class="portrait-fallback-emoji">🔥</div>
+          <div class="portrait-fallback-label">Si Obor</div>
+        </div>
+      </div>
+
+      <button id="btn-skip-intro">Skip Intro ⏭</button>
+
+      <div id="story-dialogue">
+        <div id="story-speaker"><span class="speaker-dot"></span><span id="story-speaker-name">Sesepuh Kota Tanjung</span></div>
+        <div id="story-text"><span id="story-text-content"></span><span id="typewriter-cursor">▌</span></div>
+        <div id="story-hint">Klik untuk lanjut <span class="hint-arrow">▶</span></div>
+      </div>
+    </div>
+
+    <!-- DIFFICULTY SELECTION -->
+    <div id="screen-difficulty" class="overlay hidden">
+      <h1 class="glow-title">Pilih Tingkat Kesulitan</h1>
+      <p class="sub-title">Semakin tinggi kesulitan, semakin ganas angin &amp; semakin sedikit pemulihan yang kau dapat!</p>
+      <div id="difficulty-grid">
+        <button class="diff-btn diff-veryeasy" data-diff="veryeasy">Very Easy<span class="diff-desc">Santai &amp; ramah pemula</span></button>
+        <button class="diff-btn diff-easy" data-diff="easy">Easy<span class="diff-desc">Tantangan sedang</span></button>
+        <button class="diff-btn diff-hard" data-diff="hard">Hard<span class="diff-desc">Angin cepat &amp; padat</span></button>
+        <button class="diff-btn diff-veryhard" data-diff="veryhard">Very Hard<span class="diff-desc">Untuk para juara sejati</span></button>
+      </div>
+      <div id="menu-highscore">🏆 Rekor Tertinggi: <span id="menu-hs-value">0</span></div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div id="hud-top-row">
+        <div class="hud-chip">🔥 Skor: <span id="hud-score">0</span></div>
+        <div id="level-label">Gua Liang Tapah</div>
+        <div class="hud-chip">🏆 <span id="hud-highscore">0</span></div>
+      </div>
+      <div id="distance-bar-track"><div id="distance-bar-fill"></div><div id="distance-flag">🏁</div></div>
+      <div id="health-bar-track"><div id="health-bar-fill"></div></div>
+    </div>
+
+    <!-- TOUCH CONTROLS -->
+    <div id="controls-left" class="hidden">
+      <div class="ctrl-btn" id="btn-left">◀</div>
+      <div class="ctrl-btn" id="btn-right">▶</div>
+    </div>
+    <div id="controls-right" class="hidden">
+      <div class="ctrl-btn" id="btn-jump">JUMP<br>▲</div>
+    </div>
+
+    <!-- TRIVIA -->
+    <div id="screen-trivia" class="overlay hidden">
+      <div id="trivia-box">
+        <h3>✨ Tahukah Kamu?</h3>
+        <p id="trivia-text"></p>
+        <button class="btn" id="btn-trivia-continue">Lanjutkan Perjalanan</button>
+      </div>
+    </div>
+
+    <!-- GAME OVER / WIN -->
+    <div id="screen-gameover" class="overlay hidden">
+      <div id="gameover-panel">
+        <h2 id="go-title" class="glow-title">Api Padam...</h2>
+        <div id="new-record" class="hidden">🎉 REKOR BARU TERCIPTA! 🎉</div>
+        <div id="go-stats">
+          Skor Akhir: <span id="go-score">0</span><br>
+          Rekor Tertinggi: <span id="go-highscore">0</span>
+        </div>
+        <div class="go-btn-row">
+          <button class="btn" id="btn-restart">Main Lagi</button>
+          <button class="btn secondary" id="btn-menu">Menu Utama</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   EXTERNAL .PNG ASSET VARIABLES (top of script, as required)
+========================================================= */
+const gambarObor      = new Image(); gambarObor.src      = 'obor.png';        // Si Obor (player)
+const gambarLangsat   = new Image(); gambarLangsat.src   = 'langsat.png';     // Langsat Tanjung collectible (+10 score)
+const gambarRintangan = new Image(); gambarRintangan.src = 'rintangan.png';   // Water item (+15% health)
+const gambarAngin     = new Image(); gambarAngin.src     = 'angin.png';       // Wind / tornado hazard (-20% health)
+const gambarBlok      = new Image(); gambarBlok.src      = 'blok.png';        // Platform / block sprite (tiled)
+const gambarFinish    = new Image(); gambarFinish.src    = 'finish.png';      // Optional finish-line flag sprite
+
+const bgKota  = new Image(); bgKota.src  = 'bg_kota.png';
+const bgHutan = new Image(); bgHutan.src = 'bg_hutan.png';
+const bgGua   = new Image(); bgGua.src   = 'bg_gua.png';
+
+const bgmGame = new Audio('bgm.mp3');
+const sfxLangsat = new Audio('sfx_langsat.mp3');
+const sfxWater = new Audio('sfx_water.mp3');
+const sfxWind = new Audio('sfx_wind.mp3');
+bgmGame.loop = true;
+
+let audioUnlocked = false;
+function unlockAudio(){
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  bgmGame.currentTime = 0;
+  const p = bgmGame.play();
+  if (p && typeof p.catch === 'function'){ p.catch(()=>{ audioUnlocked = false; }); }
+}
+function playSfx(sfx){
+  try{
+    sfx.currentTime = 0;
+    const p = sfx.play();
+    if (p && typeof p.catch === 'function'){ p.catch(()=>{}); }
+  } catch(e){ /* ignore */ }
+}
+function imgReady(im){ return im.complete && im.naturalWidth > 0; }
+
+/* Draws an image "contain"-style inside the given box (boxW x boxH) so the
+   sprite's ORIGINAL aspect ratio is always preserved — it is scaled down to
+   fit inside the box and centered, instead of being stretched to fill it.
+   align: 'center' (default), 'bottom' (feet/base stays on the box's bottom
+   edge — used for things that must sit on the ground/platform), or 'top'. */
+function drawImageAspect(img, x, y, boxW, boxH, align){
+  if (!imgReady(img)) return false;
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  if (!iw || !ih) return false;
+  const scale = Math.min(boxW/iw, boxH/ih);
+  const dw = iw*scale, dh = ih*scale;
+  const dx = x + (boxW-dw)/2;
+  let dy;
+  if (align === 'bottom') dy = y + (boxH-dh);
+  else if (align === 'top') dy = y;
+  else dy = y + (boxH-dh)/2;
+  ctx.drawImage(img, dx, dy, dw, dh);
+  return true;
+}
+
+/* =========================================================
+   CANVAS / GLOBAL SETUP
+========================================================= */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+/* =========================================================
+   STATE MACHINE
+========================================================= */
+const STATE = { INTRO:'intro', DIFFICULTY:'difficulty', PLAYING:'playing', TRIVIA:'trivia', GAMEOVER:'gameover', WIN:'win' };
+let gameState = STATE.INTRO;
+
+/* =========================================================
+   DOM REFS
+========================================================= */
+const elIntro = document.getElementById('screen-intro');
+const elCutscene = document.getElementById('cutscene-layer');
+const elStorySpeakerName = document.getElementById('story-speaker-name');
+const elStoryTextContent = document.getElementById('story-text-content');
+const btnSkipIntro = document.getElementById('btn-skip-intro');
+const wrapSesepuh = document.getElementById('wrap-sesepuh');
+const wrapObor = document.getElementById('wrap-obor');
+
+const elDifficulty = document.getElementById('screen-difficulty');
+const menuHsValue = document.getElementById('menu-hs-value');
+
+const elHud = document.getElementById('hud');
+const hudScore = document.getElementById('hud-score');
+const hudHighscore = document.getElementById('hud-highscore');
+const levelLabel = document.getElementById('level-label');
+const distanceFill = document.getElementById('distance-bar-fill');
+const healthFill = document.getElementById('health-bar-fill');
+const controlsLeft = document.getElementById('controls-left');
+const controlsRight = document.getElementById('controls-right');
+const btnLeft = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
+const btnJump = document.getElementById('btn-jump');
+
+const elTrivia = document.getElementById('screen-trivia');
+const triviaText = document.getElementById('trivia-text');
+const btnTriviaContinue = document.getElementById('btn-trivia-continue');
+
+const elGameOver = document.getElementById('screen-gameover');
+const goPanel = document.getElementById('gameover-panel');
+const goTitle = document.getElementById('go-title');
+const goScore = document.getElementById('go-score');
+const goHighscore = document.getElementById('go-highscore');
+const newRecordEl = document.getElementById('new-record');
+const btnRestart = document.getElementById('btn-restart');
+const btnMenu = document.getElementById('btn-menu');
+
+/* =========================================================
+   HIGH SCORE (localStorage)
+========================================================= */
+const HS_KEY = 'tabalong_highscore';
+function getHighScore(){
+  try { return parseInt(localStorage.getItem(HS_KEY), 10) || 0; }
+  catch(e){ return 0; }
+}
+function setHighScore(v){
+  try { localStorage.setItem(HS_KEY, String(v)); } catch(e){ /* ignore */ }
+}
+let highScore = getHighScore();
+menuHsValue.textContent = highScore;
+hudHighscore.textContent = highScore;
+
+/* =========================================================
+   STORY INTRO DATA — PvZ-style dialogue cutscene
+   speaker: 'sesepuh' (left, sesepuh.png) | 'obor' (right, obor_wave.png)
+========================================================= */
+const storyLines = [
+  { speaker:"sesepuh", name:"Sesepuh Kota Tanjung", text:"Si Obor... lihatlah. Nyala abadi di Tugu Obor Pancasila mulai meredup jelang Hari Jadi Tabalong." },
+  { speaker:"sesepuh", name:"Sesepuh Kota Tanjung", text:"Angin puting beliung dari lembah terus menerjang, hampir memadamkan api suci itu setiap malam." },
+  { speaker:"obor", name:"Si Obor", text:"Tenang, Sesepuh! Aku akan berlari dan melompat menyusuri seluruh Tabalong untuk mencari cara menyalakannya kembali!" },
+  { speaker:"sesepuh", name:"Sesepuh Kota Tanjung", text:"Di sepanjang jalan, kau akan menemukan mata air penyegar dan buah Langsat Tanjung di atas batu serta platform tinggi." },
+  { speaker:"obor", name:"Si Obor", text:"Air itu akan memulihkan semangat apiku, dan Langsat akan menambah poin perjalananku, kan?" },
+  { speaker:"sesepuh", name:"Sesepuh Kota Tanjung", text:"Benar sekali! Tapi awas — angin puyuh akan berkeliaran di udara. Sentuhannya bisa meredupkan nyalamu hingga 20 persen!" },
+  { speaker:"obor", name:"Si Obor", text:"Baik! Aku harus melompat dari platform ke platform, kumpulkan air dan langsat, dan hindari angin, sampai garis akhir tiap wilayah!" },
+  { speaker:"sesepuh", name:"Sesepuh Kota Tanjung", text:"Berangkatlah, Si Obor. Seluruh Tabalong menanti nyala harapan itu menyala kembali!" },
+  { speaker:"obor", name:"Si Obor", text:"Untuk Tabalong... aku siap berpetualang! 🔥" }
+];
+let storyIndex = 0;
+
+/* --- typewriter reveal state --- */
+const TYPEWRITER_SPEED_MS = 26; // ms per character
+let typewriterAccum = 0;
+let typewriterCharIndex = 0;
+let typewriterDone = true;
+let currentLineText = '';
+
+function setPortraitStates(speaker){
+  wrapSesepuh.classList.toggle('speaking', speaker === 'sesepuh');
+  wrapSesepuh.classList.toggle('listening', speaker !== 'sesepuh');
+  wrapObor.classList.toggle('speaking', speaker === 'obor');
+  wrapObor.classList.toggle('listening', speaker !== 'obor');
+}
+
+function showStoryLine(){
+  const line = storyLines[storyIndex];
+  elStorySpeakerName.textContent = line.name;
+  currentLineText = line.text;
+  typewriterCharIndex = 0;
+  typewriterAccum = 0;
+  typewriterDone = false;
+  elStoryTextContent.textContent = '';
+  setPortraitStates(line.speaker);
+}
+
+function updateTypewriter(dt){
+  if (typewriterDone || gameState !== STATE.INTRO) return;
+  typewriterAccum += dt;
+  let advanced = false;
+  while (typewriterAccum >= TYPEWRITER_SPEED_MS && !typewriterDone){
+    typewriterAccum -= TYPEWRITER_SPEED_MS;
+    typewriterCharIndex++;
+    advanced = true;
+    if (typewriterCharIndex >= currentLineText.length){
+      typewriterCharIndex = currentLineText.length;
+      typewriterDone = true;
+    }
+  }
+  if (advanced){
+    elStoryTextContent.textContent = currentLineText.slice(0, typewriterCharIndex);
+  }
+}
+
+/* Click anywhere on the cutscene (or the dialogue box) to speed up
+   the typewriter, or advance to the next line once fully revealed. */
+function handleCutsceneAdvance(){
+  if (gameState !== STATE.INTRO) return;
+  unlockAudio();
+  if (!typewriterDone){
+    typewriterCharIndex = currentLineText.length;
+    typewriterDone = true;
+    elStoryTextContent.textContent = currentLineText;
+    return;
+  }
+  if (storyIndex < storyLines.length - 1){
+    storyIndex++;
+    showStoryLine();
+  } else {
+    goToDifficultyScreen();
+  }
+}
+elCutscene.addEventListener('click', handleCutsceneAdvance);
+
+btnSkipIntro.addEventListener('click', (e)=>{
+  e.stopPropagation();
+  unlockAudio();
+  goToDifficultyScreen();
+});
+
+function startIntro(){
+  gameState = STATE.INTRO;
+  storyIndex = 0;
+  elIntro.classList.remove('hidden');
+  elCutscene.classList.remove('hidden');
+  elDifficulty.classList.add('hidden');
+  elHud.classList.add('hidden');
+  controlsLeft.classList.add('hidden');
+  controlsRight.classList.add('hidden');
+  elTrivia.classList.add('hidden');
+  elGameOver.classList.add('hidden');
+  showStoryLine();
+  introParticles = spawnParticles(46);
+}
+
+function goToDifficultyScreen(){
+  gameState = STATE.DIFFICULTY;
+  elIntro.classList.add('hidden');
+  elCutscene.classList.add('hidden');
+  elTrivia.classList.add('hidden');
+  elGameOver.classList.add('hidden');   // <-- FIX: was never hidden, so it stayed on top
+  elHud.classList.add('hidden');
+  controlsLeft.classList.add('hidden');
+  controlsRight.classList.add('hidden');
+  elDifficulty.classList.remove('hidden');
+  menuHsValue.textContent = getHighScore();
+}
+
+/* =========================================================
+   INTRO VISUAL: WALKING OBOR + EMBER PARTICLES
+========================================================= */
+let introParticles = [];
+function spawnParticles(n){
+  const arr = [];
+  for(let i=0;i<n;i++){
+    arr.push({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      r: 1.2 + Math.random()*2.6,
+      speed: 0.3 + Math.random()*0.9,
+      drift: (Math.random()-0.5)*0.6,
+      hue: Math.random()<0.5 ? '255,190,61' : '255,122,24',
+      alpha: 0.4 + Math.random()*0.5
+    });
+  }
+  return arr;
+}
+let introWalkX = -60;
+function drawIntroScene(dt){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#0b1030'); g.addColorStop(0.6,'#141b45'); g.addColorStop(1,'#241a3a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+
+  ctx.fillStyle = 'rgba(10,12,35,0.9)';
+  ctx.beginPath();
+  ctx.moveTo(0,H);
+  ctx.lineTo(0,H-140);
+  for(let x=0;x<=W;x+=60){
+    ctx.lineTo(x, H-140 - Math.sin(x*0.01)*30 - 20);
+  }
+  ctx.lineTo(W,H);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#0e1230';
+  ctx.fillRect(0,H-60,W,60);
+
+  introParticles.forEach(p=>{
+    p.y -= p.speed;
+    p.x += p.drift;
+    if (p.y < -10){ p.y = H+10; p.x = Math.random()*W; }
+    ctx.beginPath();
+    ctx.fillStyle = `rgba(${p.hue},${p.alpha})`;
+    ctx.shadowColor = `rgba(${p.hue},0.9)`;
+    ctx.shadowBlur = 8;
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fill();
+  });
+  ctx.shadowBlur = 0;
+
+  introWalkX += 0.6;
+  if (introWalkX > W+80) introWalkX = -80;
+  const bob = Math.sin(introWalkX*0.15) * 5;
+  const oy = H-60-58 + bob;
+  // FIX: aspect-correct draw for the intro walking silhouette too
+  if (!drawImageAspect(gambarObor, introWalkX, oy, 56, 58, 'bottom')){
+    ctx.fillStyle = '#ffbe3d';
+    ctx.shadowColor = 'rgba(255,150,30,0.9)';
+    ctx.shadowBlur = 18;
+    roundRect(ctx, introWalkX, oy, 30, 50, 8);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.fillStyle = '#ff5c1a';
+    ctx.arc(introWalkX+15, oy-6, 9, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+function roundRect(c,x,y,w,h,r){
+  c.beginPath();
+  c.moveTo(x+r,y);
+  c.arcTo(x+w,y,x+w,y+h,r);
+  c.arcTo(x+w,y+h,x,y+h,r);
+  c.arcTo(x,y+h,x,y,r);
+  c.arcTo(x,y,x+w,y,r);
+  c.closePath();
+}
+
+/* =========================================================
+   DIFFICULTY CONFIG
+   (affects hazard speed, healing efficiency & player agility)
+========================================================= */
+const DIFFICULTIES = {
+  veryeasy:  { label:"Very Easy",  hazardScale:0.70, healDrainScale:1.3, moveSpeed:4.4, jumpVel:-13.5 },
+  easy:      { label:"Easy",       hazardScale:1.00, healDrainScale:1.0, moveSpeed:4.1, jumpVel:-13.0 },
+  hard:      { label:"Hard",       hazardScale:1.30, healDrainScale:0.8, moveSpeed:3.9, jumpVel:-12.6 },
+  veryhard:  { label:"Very Hard",  hazardScale:1.60, healDrainScale:0.6, moveSpeed:3.7, jumpVel:-12.2 }
+};
+let currentDifficulty = DIFFICULTIES.easy;
+
+document.querySelectorAll('.diff-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    currentDifficulty = DIFFICULTIES[btn.dataset.diff];
+    startGame();
+  });
+});
+
+/* =========================================================
+   LEVEL DATA — Mario-style static layout
+   Each level has: solid ground segments + floating platforms
+   (all static, world-space coordinates), statically placed
+   collectibles, patrolling wind hazards, and a finish line.
+========================================================= */
+const GROUND_TOP = 460;      // top-of-ground y coordinate
+const GROUND_H   = 120;      // ground block thickness (extends past canvas bottom)
+
+function seg(x,w){ return { x:x, y:GROUND_TOP, w:w, h:GROUND_H, solid:true, kind:'ground' }; }
+function plat(x,y,w){ return { x:x, y:y, w:w, h:20, solid:true, kind:'float' }; }
+function fruit(x,y){ return { type:'fruit', x:x, y:y-40, w:40, h:40, collected:false }; }
+function water(x,y){ return { type:'water', x:x, y:y-40, w:48, h:40, collected:false }; }
+function wind(baseY,rMin,rMax,spd){
+  return { type:'wind', x:rMin, y:baseY, w:64, h:58, rMin:rMin, rMax:rMax, speed:spd, dir:1 };
+}
+function finishLine(x){ return { x:x, y:270, w:18, h:190 }; }
+
+// NEW LEVEL ORDER (per requirements): 1) Cave, 2) Forest, 3) City (final)
+const LEVELS = [
+  {
+    // Level 1: Cave
+    name:"Gua Liang Tapah",
+    bg: bgGua,
+    fallbackColor:['#241626','#0d0710'],
+    length:3100,
+    startX:60,
+    platforms:[
+      seg(0,380), seg(520,300), seg(950,300), seg(1390,260), seg(1790,310), seg(2230,870),
+      plat(430,300,90), plat(600,220,90), plat(860,340,100), plat(1020,250,90),
+      plat(1300,320,100), plat(1460,240,90), plat(1700,310,100), plat(1860,230,90),
+      plat(2140,330,100), plat(2320,240,90), plat(2600,320,100)
+    ],
+    fruits:[
+      fruit(60,460), fruit(220,460), fruit(460,300), fruit(630,220), fruit(890,340),
+      fruit(1050,250), fruit(1330,320), fruit(1490,240), fruit(1730,310), fruit(1890,230),
+      fruit(2170,330), fruit(2350,240), fruit(2630,320), fruit(2900,460)
+    ],
+    waters:[
+      water(680,460), water(1080,460), water(1500,460), water(1900,460), water(2400,460), water(2800,460)
+    ],
+    hazards:[
+      wind(340,360,540,2.3), wind(180,580,880,2.6), wind(320,800,960,2.4),
+      wind(210,1000,1320,2.7), wind(340,1230,1400,2.3), wind(210,1440,1720,2.8),
+      wind(330,1630,1800,2.4), wind(200,1840,2160,2.9), wind(340,2080,2240,2.5),
+      wind(210,2300,2620,2.9), wind(340,2580,2950,2.6)
+    ],
+    finish: finishLine(3050)
+  },
+  {
+    // Level 2: Forest
+    name:"Jalur Emas Hitam",
+    bg: bgHutan,
+    fallbackColor:['#1a3320','#0c1a10'],
+    length:2800,
+    startX:60,
+    platforms:[
+      seg(0,420), seg(540,360), seg(1010,370), seg(1500,350), seg(1970,830),
+      plat(470,320,100), plat(650,240,100), plat(950,360,120), plat(1120,270,110),
+      plat(1420,330,110), plat(1600,250,110), plat(1900,340,130), plat(2100,250,110), plat(2350,330,120)
+    ],
+    fruits:[
+      fruit(80,460), fruit(250,460), fruit(500,320), fruit(680,240), fruit(980,360),
+      fruit(1150,270), fruit(1450,330), fruit(1630,250), fruit(1930,340), fruit(2130,250),
+      fruit(2380,330), fruit(2650,460)
+    ],
+    waters:[
+      water(600,460), water(1050,460), water(1550,460), water(2000,460), water(2500,460)
+    ],
+    hazards:[
+      wind(360,400,560,2.0), wind(200,620,900,2.2), wind(320,870,1030,2.1),
+      wind(230,1080,1400,2.3), wind(360,1350,1520,2.0), wind(220,1550,1900,2.4),
+      wind(340,1830,1990,2.1), wind(230,2050,2400,2.5), wind(360,2400,2700,2.2)
+    ],
+    finish: finishLine(2750)
+  },
+  {
+    // Level 3 (Final): City / Tugu Obor
+    name:"Kota Tanjung",
+    bg: bgKota,
+    fallbackColor:['#1b3a5c','#0d1c33'],
+    length:2500,
+    startX:60,
+    platforms:[
+      seg(0,460), seg(560,420), seg(1080,420), seg(1600,900),
+      plat(620,340,120), plat(820,260,110), plat(1150,360,130), plat(1330,280,110),
+      plat(1700,350,150), plat(1950,260,130), plat(2150,360,120)
+    ],
+    fruits:[
+      fruit(100,460), fruit(300,460), fruit(650,340), fruit(850,260), fruit(1180,360),
+      fruit(1360,280), fruit(1730,350), fruit(1980,260), fruit(2180,360), fruit(2300,460)
+    ],
+    waters:[
+      water(600,460), water(900,460), water(1200,460), water(1650,460), water(2050,460)
+    ],
+    hazards:[
+      wind(380,440,580,1.6), wind(200,650,900,1.8), wind(340,960,1100,1.7),
+      wind(220,1150,1380,2.0), wind(380,1480,1620,1.6), wind(200,1700,2000,2.1),
+      wind(340,2100,2350,1.9)
+    ],
+    finish: finishLine(2450)
+  }
+];
+
+/* ---------------------------------------------------------
+   ADJUSTMENT: bring the floating platforms (balok) down a
+   bit — they were floating too high above the ground.
+   Ground segments (kind:'ground') and ground-level items are
+   left untouched; only floating platforms + the fruits sitting
+   on top of them are shifted down together so items stay
+   correctly placed on their platform.
+--------------------------------------------------------- */
+const PLATFORM_LOWER_OFFSET = 55;
+LEVELS.forEach(lvl=>{
+  lvl.platforms.forEach(p=>{
+    if (p.kind === 'float') p.y += PLATFORM_LOWER_OFFSET;
+  });
+  lvl.fruits.forEach(f=>{
+    const originalTopY = f.y + f.h; // fruit(x,y) stores y-34, so +34(=f.h) recovers the reference y
+    if (originalTopY !== GROUND_TOP) f.y += PLATFORM_LOWER_OFFSET; // only fruits that sit on a floating platform
+  });
+});
+
+const TRIVIA_FACTS = [
+  "Tugu Obor Pancasila adalah salah satu ikon kebanggaan masyarakat Kabupaten Tabalong.",
+  "Kabupaten Tabalong terletak di ujung utara Provinsi Kalimantan Selatan.",
+  "Sungai Tabalong sejak dahulu menjadi jalur transportasi dan sumber kehidupan warga sekitar.",
+  "Buah langsat Tanjung dikenal sebagai salah satu hasil kebun unggulan daerah ini.",
+  "Wilayah Tabalong memiliki kekayaan alam yang menjadi salah satu penggerak perekonomian daerah.",
+  "Gua-gua alami di kawasan pegunungan Tabalong menyimpan banyak kisah dan legenda rakyat.",
+  "Hari Jadi Tabalong selalu dirayakan dengan penuh semangat kebersamaan oleh warganya.",
+  "Semangat gotong royong menjadi nilai penting yang terus dijaga masyarakat Tabalong hingga kini."
+];
+function randomTrivia(){
+  return TRIVIA_FACTS[Math.floor(Math.random()*TRIVIA_FACTS.length)];
+}
+
+/* =========================================================
+   PLAYER (classic Mario-style run & jump physics)
+========================================================= */
+const PLAYER_W = 46, PLAYER_H = 62;
+const GRAVITY = 0.75;
+const MAX_FALL = 17;
+
+let player = {
+  x: 60, y: 0, w: PLAYER_W, h: PLAYER_H,
+  vx: 0, vy: 0,
+  onGround: false,
+  facing: 1,
+  animT: 0
+};
+let checkpoint = { x:60, y:0 };
+let invulnTimer = 0;
+
+function resetPlayerToLevelStart(){
+  const lvl = LEVELS[currentLevelIndex];
+  player.x = lvl.startX;
+  player.y = GROUND_TOP - PLAYER_H;
+  player.vx = 0; player.vy = 0;
+  player.onGround = true;
+  player.facing = 1;
+  checkpoint = { x: player.x, y: player.y };
+  invulnTimer = 0;
+}
+
+/* input state */
+const input = { left:false, right:false, jumpEdge:false };
+
+function tryJump(){
+  if (gameState !== STATE.PLAYING) return;
+  if (player.onGround){
+    player.vy = currentDifficulty.jumpVel;
+    player.onGround = false;
+  }
+}
+
+function updatePlayer(){
+  player.animT += 1;
+  const lvl = LEVELS[currentLevelIndex];
+  const speed = currentDifficulty.moveSpeed;
+
+  // horizontal intent
+  let targetVx = 0;
+  if (input.left && !input.right){ targetVx = -speed; player.facing = -1; }
+  else if (input.right && !input.left){ targetVx = speed; player.facing = 1; }
+  player.vx = targetVx;
+
+  // --- horizontal movement + collision ---
+  let newX = player.x + player.vx;
+  if (newX < 0) newX = 0;
+  if (newX > lvl.length - player.w) newX = lvl.length - player.w;
+  for (const p of lvl.platforms){
+    if (!p.solid) continue;
+    const vOverlap = player.y < p.y + p.h && player.y + player.h > p.y;
+    if (!vOverlap) continue;
+    if (player.vx > 0 && player.x + player.w <= p.x && newX + player.w > p.x){
+      newX = p.x - player.w;
+    } else if (player.vx < 0 && player.x >= p.x + p.w && newX < p.x + p.w){
+      newX = p.x + p.w;
+    }
+  }
+  player.x = newX;
+
+  // --- vertical movement + collision ---
+  player.vy += GRAVITY;
+  if (player.vy > MAX_FALL) player.vy = MAX_FALL;
+  let newY = player.y + player.vy;
+  player.onGround = false;
+  for (const p of lvl.platforms){
+    if (!p.solid) continue;
+    const hOverlap = player.x < p.x + p.w && player.x + player.w > p.x;
+    if (!hOverlap) continue;
+    if (player.vy >= 0 && player.y + player.h <= p.y && newY + player.h >= p.y){
+      newY = p.y - player.h;
+      player.vy = 0;
+      player.onGround = true;
+      checkpoint = { x: player.x, y: newY };
+    } else if (player.vy < 0 && player.y >= p.y + p.h && newY <= p.y + p.h){
+      newY = p.y + p.h;
+      player.vy = 0;
+    }
+  }
+  player.y = newY;
+
+  // fell into a pit / chasm -> take fall damage, respawn at last checkpoint
+  if (player.y > H + 80){
+    health = Math.max(0, health - 25*currentDifficulty.healDrainScale);
+    player.x = checkpoint.x;
+    player.y = checkpoint.y;
+    player.vx = 0; player.vy = 0;
+    invulnTimer = 60;
+    if (health <= 0){ triggerGameOver(); return; }
+  }
+
+  if (invulnTimer > 0) invulnTimer--;
+}
+
+function drawPlayer(){
+  const img = gambarObor;
+  ctx.save();
+  const visualW = 72, visualH = 88;
+  const drawX = player.x + (player.w - visualW)/2;
+  const drawY = player.y + (player.h - visualH);
+  const flashing = invulnTimer > 0 && Math.floor(invulnTimer/4)%2===0;
+  if (flashing) ctx.globalAlpha = 0.4;
+
+  if (player.facing < 0){
+    ctx.translate(drawX + visualW/2, 0);
+    ctx.scale(-1,1);
+    ctx.translate(-(drawX + visualW/2), 0);
+  }
+
+  // FIX: draw with original aspect ratio preserved (fit inside the box,
+  // aligned to the bottom so the feet stay planted), instead of stretching
+  // the sprite to exactly visualW x visualH.
+  if (!drawImageAspect(img, drawX, drawY, visualW, visualH, 'bottom')){
+    ctx.fillStyle = '#ffbe3d';
+    ctx.shadowColor = 'rgba(255,150,30,0.85)';
+    ctx.shadowBlur = 14;
+    roundRect(ctx, drawX, drawY, visualW, visualH, 8);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.fillStyle = '#ff5c1a';
+    ctx.arc(drawX+visualW/2, drawY-4, 8, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* =========================================================
+   PLATFORM / BLOCK DRAWING
+========================================================= */
+function drawPlatforms(lvl){
+  lvl.platforms.forEach(p=>{
+    // Always paint a complete base first. This also covers transparent
+    // pixels and subpixel seams in the optional sprite tiles.
+    const grad = ctx.createLinearGradient(0,p.y,0,p.y + Math.min(p.h,40));
+    if (p.kind === 'ground'){
+      grad.addColorStop(0,'#7a5230'); grad.addColorStop(1,'#4a3018');
+    } else {
+      grad.addColorStop(0,'#caa24a'); grad.addColorStop(1,'#8a6a24');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    const brickW = 32, brickH = 18;
+    for (let by=0,row=0; by<p.h; by+=brickH,row++){
+      const rowH = Math.min(brickH, p.h-by);
+      const offset = row%2===0 ? 0 : brickW/2;
+      for (let bx=-offset; bx<p.w; bx+=brickW){
+        const brickLeft = Math.max(0, bx);
+        const brickRight = Math.min(p.w, bx+brickW);
+        if (brickRight <= brickLeft) continue;
+        const shade = (Math.floor((bx+offset)/brickW)+row)%2===0;
+        if (p.kind === 'ground'){
+          ctx.fillStyle = shade ? '#805735' : '#704a2d';
+        } else {
+          ctx.fillStyle = shade ? '#d2ad54' : '#c29a40';
+        }
+        ctx.fillRect(p.x+brickLeft, p.y+by, brickRight-brickLeft, rowH);
+      }
+    }
+    ctx.fillStyle = p.kind==='ground' ? 'rgba(140,200,90,0.85)' : 'rgba(255,224,140,0.85)';
+    ctx.fillRect(p.x, p.y, p.w, 6);
+
+    if (!imgReady(gambarBlok)) return;
+    const tw = gambarBlok.naturalWidth, th = gambarBlok.naturalHeight;
+    const tileH = Math.max(1, Math.min(p.h, 60));
+    const tileW = tileH * (tw / th);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.x, p.y, p.w, p.h);
+    ctx.clip();
+    for (let y=p.y; y<p.y+p.h; y+=tileH){
+      for (let x=p.x; x<p.x+p.w; x+=tileW){
+        ctx.drawImage(gambarBlok, x, y, tileW, tileH);
+      }
+    }
+    ctx.restore();
+  });
+}
+
+/* =========================================================
+   COLLECTIBLES (static Mario-style coin/item placement)
+========================================================= */
+function drawCollectibles(lvl){
+  const bobPhase = player.animT * 0.05;
+  lvl.fruits.forEach(f=>{
+    if (f.collected) return;
+    const by = f.y + Math.sin(bobPhase + f.x*0.01)*4;
+    // FIX: aspect-correct draw (contain, centered) instead of forcing f.w x f.h
+    if (!drawImageAspect(gambarLangsat, f.x, by, f.w, f.h, 'center')){
+      ctx.save();
+      ctx.fillStyle = '#ffd166'; ctx.shadowColor='rgba(255,209,102,0.9)'; ctx.shadowBlur=10;
+      ctx.beginPath(); ctx.arc(f.x+f.w/2, by+f.h/2, f.w/2, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+  });
+  lvl.waters.forEach(w=>{
+    if (w.collected) return;
+    // FIX: aspect-correct draw (contain, centered) instead of forcing w.w x w.h
+    if (!drawImageAspect(gambarRintangan, w.x, w.y, w.w, w.h, 'center')){
+      ctx.save();
+      ctx.fillStyle = '#3fb0ff'; ctx.shadowColor='rgba(63,176,255,0.8)'; ctx.shadowBlur=10;
+      roundRect(ctx, w.x, w.y, w.w, w.h, 8); ctx.fill();
+      ctx.restore();
+    }
+  });
+}
+
+/* =========================================================
+   HAZARDS — Wind / Tornado (patrolling dynamic obstacle)
+========================================================= */
+const WIND_SPEED_SCALE = 0.55;
+
+function updateHazards(lvl){
+  const scale = currentDifficulty.hazardScale;
+  lvl.hazards.forEach(h=>{
+    h.x += h.speed*scale*WIND_SPEED_SCALE*h.dir;
+    if (h.x <= h.rMin){ h.x = h.rMin; h.dir = 1; }
+    if (h.x + h.w >= h.rMax + h.w){ h.x = h.rMax; h.dir = -1; }
+  });
+}
+function drawHazards(lvl){
+  const bobPhase = player.animT * 0.08;
+  lvl.hazards.forEach(h=>{
+    const dy = Math.sin(bobPhase + h.x*0.02) * 6;
+    // FIX: aspect-correct draw (contain, centered) instead of forcing h.w x h.h
+    if (!drawImageAspect(gambarAngin, h.x, h.y+dy, h.w, h.h, 'center')){
+      ctx.save();
+      ctx.fillStyle = '#c8e8ff'; ctx.shadowColor='rgba(200,232,255,0.7)'; ctx.shadowBlur=10;
+      roundRect(ctx, h.x, h.y+dy, h.w, h.h, 10); ctx.fill();
+      ctx.restore();
+    }
+  });
+}
+
+/* =========================================================
+   FINISH LINE
+========================================================= */
+function drawFinish(lvl){
+  const f = lvl.finish;
+  // FIX: aspect-correct draw (contain, aligned to the ground) instead of
+  // forcing the flag sprite into a 60 x (f.h+30) box.
+  if (!drawImageAspect(gambarFinish, f.x-20, f.y-10, 60, f.h+30, 'bottom')){
+    // pole
+    ctx.fillStyle = '#e8e8e8';
+    ctx.fillRect(f.x, f.y, 6, f.h);
+    // checkered flag
+    const flagW=44, flagH=30;
+    for (let r=0;r<4;r++){
+      for (let c=0;c<4;c++){
+        ctx.fillStyle = (r+c)%2===0 ? '#111' : '#fff';
+        ctx.fillRect(f.x+6+c*(flagW/4), f.y+r*(flagH/4), flagW/4, flagH/4);
+      }
+    }
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 14px "Baloo 2", cursive';
+    ctx.textAlign = 'center';
+    ctx.fillText('FINISH', f.x+3, f.y-14);
+    ctx.textAlign = 'left';
+  }
+}
+
+/* =========================================================
+   COLLISION HELPERS
+========================================================= */
+function rectsOverlap(a,b){
+  return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+}
+
+/* =========================================================
+   RUN STATE
+========================================================= */
+let score = 0;
+let health = 100;
+let currentLevelIndex = 0;
+let pendingAction = null; // 'next' | 'win'
+
+function startGame(){
+  score = 0;
+  health = 100;
+  currentLevelIndex = 0;
+  resetLevelEntities();
+  resetPlayerToLevelStart();
+  gameState = STATE.PLAYING;
+
+  elDifficulty.classList.add('hidden');
+  elTrivia.classList.add('hidden');
+  elGameOver.classList.add('hidden');
+  elHud.classList.remove('hidden');
+  controlsLeft.classList.remove('hidden');
+  controlsRight.classList.remove('hidden');
+
+  updateHud();
+}
+
+function resetLevelEntities(){
+  const lvl = LEVELS[currentLevelIndex];
+  lvl.fruits.forEach(f=>f.collected=false);
+  lvl.waters.forEach(w=>w.collected=false);
+  lvl.hazards.forEach((h,i)=>{ h.x = h.rMin; h.dir = 1; });
+}
+
+function updateHud(){
+  hudScore.textContent = score;
+  hudHighscore.textContent = Math.max(highScore, score);
+  const lvl = LEVELS[currentLevelIndex];
+  levelLabel.textContent = lvl.name;
+  const pct = Math.min(100, (player.x/lvl.length)*100);
+  distanceFill.style.width = pct + '%';
+  healthFill.style.width = Math.max(0,health) + '%';
+}
+
+let cameraX = 0;
+function updateCamera(){
+  const lvl = LEVELS[currentLevelIndex];
+  cameraX = player.x + player.w/2 - W/2;
+  if (cameraX < 0) cameraX = 0;
+  if (cameraX > lvl.length - W) cameraX = Math.max(0, lvl.length - W);
+}
+
+function updateGame(){
+  const lvl = LEVELS[currentLevelIndex];
+  updatePlayer();
+  if (gameState !== STATE.PLAYING) return; // may have changed inside updatePlayer (game over)
+  updateHazards(lvl);
+  updateCamera();
+
+  const hitbox = { x:player.x, y:player.y, w:player.w, h:player.h };
+
+  // collectibles
+  lvl.fruits.forEach(f=>{
+    if (!f.collected && rectsOverlap(hitbox, f)){
+      f.collected = true;
+      score += 10;
+      playSfx(sfxLangsat);
+    }
+  });
+  lvl.waters.forEach(w=>{
+    if (!w.collected && rectsOverlap(hitbox, w)){
+      w.collected = true;
+      health = Math.min(100, health + 15*currentDifficulty.healDrainScale);
+      playSfx(sfxWater);
+    }
+  });
+
+  // hazards (wind) — damage with brief invulnerability to avoid multi-hit per touch
+  if (invulnTimer <= 0){
+    for (const h of lvl.hazards){
+      if (rectsOverlap(hitbox, h)){
+        health = Math.max(0, health - 20*(2-currentDifficulty.healDrainScale)/1.3);
+        playSfx(sfxWind);
+        invulnTimer = 45;
+        player.vx = -player.facing*3; // small knockback
+        if (health <= 0){ triggerGameOver(); return; }
+        break;
+      }
+    }
+  }
+
+  // finish line
+  if (player.x + player.w >= lvl.finish.x){
+    if (currentLevelIndex < LEVELS.length - 1){
+      pendingAction = 'next';
+      triggerTrivia();
+    } else {
+      pendingAction = 'win';
+      triggerTrivia();
+    }
+    return;
+  }
+
+  updateHud();
+}
+
+function triggerTrivia(){
+  gameState = STATE.TRIVIA;
+  triviaText.textContent = randomTrivia();
+  elTrivia.classList.remove('hidden');
+}
+btnTriviaContinue.addEventListener('click', ()=>{
+  elTrivia.classList.add('hidden');
+  if (pendingAction === 'next'){
+    currentLevelIndex++;
+    resetLevelEntities();
+    resetPlayerToLevelStart();
+    gameState = STATE.PLAYING;
+    updateHud();
+  } else if (pendingAction === 'win'){
+    triggerWin();
+  }
+  pendingAction = null;
+});
+
+function finalizeScoreAndShow(won){
+  const beat = score > highScore;
+  if (beat){ highScore = score; setHighScore(highScore); }
+  goTitle.textContent = won ? "Nyala Obor Menyala Kembali!" : "Api Padam...";
+  goPanel.classList.toggle('win', won);
+  goScore.textContent = score;
+  goHighscore.textContent = highScore;
+  newRecordEl.classList.toggle('hidden', !beat);
+  elHud.classList.add('hidden');
+  controlsLeft.classList.add('hidden');
+  controlsRight.classList.add('hidden');
+  elGameOver.classList.remove('hidden');
+}
+
+function triggerGameOver(){
+  gameState = STATE.GAMEOVER;
+  finalizeScoreAndShow(false);
+}
+function triggerWin(){
+  gameState = STATE.WIN;
+  finalizeScoreAndShow(true);
+}
+
+btnRestart.addEventListener('click', ()=>{ startGame(); });
+btnMenu.addEventListener('click', ()=>{ goToDifficultyScreen(); });
+
+/* =========================================================
+   BACKGROUND DRAWING (parallax, per level)
+========================================================= */
+function drawLevelBackground(lvl){
+  const parallax = cameraX * 0.4;
+  if (imgReady(lvl.bg)){
+    const iw = lvl.bg.width, ih = lvl.bg.height;
+    const scale = H/ih;
+    const drawW = iw*scale;
+    let sx = (-parallax) % drawW; if (sx>0) sx -= drawW;
+    for (let x = sx; x < W; x += drawW){
+      ctx.drawImage(lvl.bg, x, 0, drawW, H);
+    }
+  } else {
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0, lvl.fallbackColor[0]);
+    g.addColorStop(1, lvl.fallbackColor[1]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    for(let i=0;i<6;i++){
+      const bx = ((-parallax*0.5)+i*220) % (W+220) - 110;
+      ctx.beginPath();
+      ctx.ellipse(bx, H-160, 140, 60, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  // FIX: global background darkening layer, drawn over the background
+  // (before platforms/collectibles/hazards/player are drawn) so the
+  // backgrounds never look too bright and the sprites stand out clearly.
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+  ctx.fillRect(0, 0, W, H);
+}
+
+/* =========================================================
+   MAIN LOOP
+========================================================= */
+let lastTime = 0;
+function loop(ts){
+  let dt = ts - lastTime; lastTime = ts;
+  if (!(dt > 0) || dt > 80) dt = 16; // clamp first-frame / tab-refocus spikes
+
+  if (gameState === STATE.INTRO){
+    drawIntroScene(dt);
+    updateTypewriter(dt);
+  } else if (gameState === STATE.DIFFICULTY){
+    drawIntroScene(dt);
+  } else if (gameState === STATE.PLAYING){
+    const lvl = LEVELS[currentLevelIndex];
+    drawLevelBackground(lvl);
+    updateGame();
+    ctx.save();
+    ctx.translate(-cameraX, 0);
+    drawPlatforms(lvl);
+    drawCollectibles(lvl);
+    drawHazards(lvl);
+    drawFinish(lvl);
+    drawPlayer();
+    ctx.restore();
+  } else if (gameState === STATE.TRIVIA || gameState === STATE.GAMEOVER || gameState === STATE.WIN){
+    const lvl = LEVELS[currentLevelIndex];
+    drawLevelBackground(lvl);
+    ctx.save();
+    ctx.translate(-cameraX, 0);
+    drawPlatforms(lvl);
+    drawCollectibles(lvl);
+    drawHazards(lvl);
+    drawFinish(lvl);
+    drawPlayer();
+    ctx.restore();
+  }
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* =========================================================
+   INPUT HANDLING (keyboard + on-screen d-pad/jump)
+========================================================= */
+window.addEventListener('keydown', (e)=>{
+  unlockAudio();
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA'){ e.preventDefault(); input.left = true; }
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD'){ e.preventDefault(); input.right = true; }
+  else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW'){ e.preventDefault(); tryJump(); }
+});
+window.addEventListener('keyup', (e)=>{
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA'){ input.left = false; }
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD'){ input.right = false; }
+});
+
+function bindHold(el, onDown, onUp){
+  el.addEventListener('pointerdown', (e)=>{ e.preventDefault(); unlockAudio(); onDown(); });
+  el.addEventListener('pointerup', (e)=>{ e.preventDefault(); onUp(); });
+  el.addEventListener('pointerleave', ()=>{ onUp(); });
+  el.addEventListener('pointercancel', ()=>{ onUp(); });
+  el.addEventListener('touchstart', (e)=>{ e.preventDefault(); unlockAudio(); onDown(); }, {passive:false});
+  el.addEventListener('touchend', (e)=>{ e.preventDefault(); onUp(); }, {passive:false});
+}
+bindHold(btnLeft, ()=>{ input.left = true; }, ()=>{ input.left = false; });
+bindHold(btnRight, ()=>{ input.right = true; }, ()=>{ input.right = false; });
+btnJump.addEventListener('pointerdown', (e)=>{ e.preventDefault(); unlockAudio(); tryJump(); });
+btnJump.addEventListener('touchstart', (e)=>{ e.preventDefault(); unlockAudio(); tryJump(); }, {passive:false});
+
+canvas.addEventListener('mousedown', unlockAudio);
+canvas.addEventListener('touchstart', unlockAudio, {passive:true});
+
+/* Mobile: stop the page itself from scrolling/bouncing (pull-to-refresh,
+   rubber-band, pinch-zoom) while the player drags a finger across the
+   screen or the on-screen controls. Individual control buttons already
+   call preventDefault() on their own touchstart/touchend above; this is
+   a page-wide safety net for touchmove. */
+document.addEventListener('touchmove', (e)=>{ e.preventDefault(); }, {passive:false});
+document.addEventListener('gesturestart', (e)=>{ e.preventDefault(); }); // iOS Safari pinch-zoom
+window.addEventListener('orientationchange', ()=>{
+  // give the browser a beat to settle the new viewport size, then let CSS
+  // (aspect-ratio + dvh-based width) re-layout the stage automatically
+  setTimeout(()=>{ window.scrollTo(0,0); }, 60);
+});
+
+/* =========================================================
+   INIT
+========================================================= */
+resetPlayerToLevelStart();
+startIntro();
+
+})();
+</script>
+</body>
+</html>

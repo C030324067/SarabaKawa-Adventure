@@ -1,0 +1,8 @@
+{
+	"editor.formatOnSave": true,
+	"editor.tabSize": 4,
+	"editor.insertSpaces": false,
+	"godot_tools.editor_path": "C:\\Program Files\\Godot\\Godot_v4.3_stable_win64.exe",
+	"godot_tools.godot_debug_port": 6005,
+	"godotTools.editorPath.godot3": "d:\\Godot_v4.7.2-stable_win64.exe\\Godot_v4.7.2-stable_win64_console.exe"
+}
